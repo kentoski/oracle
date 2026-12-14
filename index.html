@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15100d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>The Strategy Oracle</title>
+<style>
+:root{
+  --night:#15100d; --panel:#1f1611; --line:#3b2c20; --paper:#e9dcbd; --ink:#1c1511;
+  --gold:#c9a352; --text:#eadfc6; --muted:#a89a80;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,[role=button],label{touch-action:manipulation}
+body:has(dialog[open]){overflow:hidden}
+body{margin:0;background:var(--night);color:var(--text);font-family:var(--serif);font-size:17px;line-height:1.55}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* ---------- Shell ---------- */
+.app{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{margin:0;font-weight:600;font-size:clamp(2.1rem,6vw,3.5rem);line-height:1.04;letter-spacing:.005em}
+.tag{margin:8px 0 0;color:var(--muted);max-width:34em;font-style:italic}
+nav{display:flex;gap:22px}
+nav button{background:none;border:0;padding:6px 0;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-size:1.02rem}
+nav button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--gold)}
+
+/* ---------- Buttons ---------- */
+.btn{background:var(--gold);color:var(--ink);border:0;border-radius:2px;padding:11px 20px;cursor:pointer;font-weight:600;letter-spacing:.01em}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--gold)}
+.link{background:none;border:0;padding:0;color:var(--gold);cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:.95rem}
+
+/* ---------- Draw: setup ---------- */
+.setup{display:grid;gap:26px;margin-top:30px}
+@media(min-width:860px){.setup{grid-template-columns:1fr 210px;align-items:start}}
+.controls{display:grid;gap:22px}
+label.lbl,legend{font-size:1.08rem;font-weight:600;margin-bottom:8px;display:block;padding:0}
+textarea{font-size:16px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:12px 14px;resize:vertical;min-height:96px}
+textarea::placeholder{color:#7d705b}
+fieldset{border:0;padding:0;margin:0}
+.spreads{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.spreads label{display:block;cursor:pointer}
+.spreads input{position:absolute;opacity:0;pointer-events:none}
+.spreads .opt{display:block;height:100%;border:1px solid var(--line);background:var(--panel);padding:11px 13px;border-radius:2px}
+.spreads .opt b{display:block;font-weight:600}
+.spreads .opt span{display:block;color:var(--muted);font-size:.92rem;line-height:1.35;margin-top:2px}
+.spreads input:checked + .opt{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.spreads input:focus-visible + .opt{outline:2px solid var(--gold);outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.pilewrap{display:flex;justify-content:center;order:-1}
+@media(min-width:860px){.pilewrap{order:0}}
+.pile{width:170px;position:relative;cursor:pointer;background:none;border:0;padding:0;margin:8px 0 12px}
+.pile .card{pointer-events:none}
+@media(max-width:859px){.pile{width:96px;margin:0 6px 4px 0}.pilewrap{justify-content:flex-start}}
+.pile::before,.pile::after{content:"";position:absolute;inset:0;border-radius:7.5px;background:#2a1713;border:1px solid #6f5a2c}
+.pile::before{transform:translate(6px,6px)} .pile::after{transform:translate(3px,3px)}
+.pile .card{position:relative;z-index:2}
+.pile:hover .card{transform:translateY(-3px)} .pile .card{transition:transform .25s}
+
+/* ---------- Table / slots ---------- */
+.table{margin-top:34px;display:grid;gap:30px;scroll-margin-top:12px}
+.slot{display:grid;grid-template-columns:minmax(112px,36%) 1fr;gap:16px;align-items:start}
+@media(min-width:820px){.table{display:flex;flex-wrap:wrap;justify-content:center;gap:34px 28px}.slot{display:block;width:224px}}
+.slot.dealt{animation:deal .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*110ms)}
+@keyframes deal{from{opacity:0;transform:translateY(26px) rotate(-1.5deg)}to{opacity:1;transform:none}}
+.pos{margin:0 0 4px;font-size:1.04rem;font-weight:600;color:var(--gold);font-style:italic}
+.hint{margin:0;color:var(--muted);font-size:.92rem}
+.q{margin:6px 0;font-size:1.04rem;line-height:1.45}
+.push{margin:6px 0 8px;color:var(--muted);font-size:.95rem;line-height:1.45}
+.push b{color:var(--text);font-weight:600}
+.slotbtns{display:flex;gap:16px}
+@media(min-width:820px){.slottext{padding-top:14px}}
+.slotcard{cursor:pointer}
+
+/* ---------- The card ---------- */
+.card{container-type:inline-size;width:100%;aspect-ratio:11/19;perspective:1400px;position:relative;display:block}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .85s cubic-bezier(.3,.7,.2,1)}
+.card.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:4.4cqw;overflow:hidden;box-shadow:0 1.2cqw 4cqw rgba(0,0,0,.55)}
+.back{background:#2a1713}
+.back svg{display:block;width:100%;height:100%}
+.front{transform:rotateY(180deg);background:var(--paper);color:var(--ink);padding:3.6cqw;display:flex;flex-direction:column;gap:2cqw;border:.7cqw solid var(--ink)}
+.ctop{display:flex;justify-content:space-between;align-items:center;font-size:5.4cqw;font-weight:700;line-height:1;padding:0 1cqw}
+.ctop .suit{display:flex;align-items:center;gap:1.6cqw;font-weight:600;font-size:4.8cqw}
+.gl{width:5.4cqw;height:5.4cqw;fill:var(--c)}
+.art{position:relative;flex:1;min-height:0;border:.8cqw solid var(--ink);background:var(--paper);overflow:hidden}
+.art svg,.art img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.art img{object-fit:cover}
+.ctitle{font-size:6.7cqw;font-weight:700;line-height:1.08;text-align:center;font-variant:small-caps;letter-spacing:.035em;text-wrap:balance;padding-top:.6cqw}
+.csub{font-size:3.9cqw;text-align:center;font-style:italic;line-height:1.1;border-bottom:.6cqw solid var(--c);padding-bottom:2cqw;margin:0 6cqw}
+.cq{display:none;margin:0;font-size:4.7cqw;line-height:1.28;text-align:center;padding:0 1.5cqw 1cqw;text-wrap:pretty}
+.card.full .cq{display:block}
+.card.compact{aspect-ratio:100/148}
+.card.compact .art{flex:none;aspect-ratio:220/250}
+.card.compact .ctitle{margin-top:auto}
+.card.compact .csub{border-bottom:0;padding-bottom:.5cqw;margin-bottom:auto}
+.card.compact .ctitle{font-size:7.4cqw}
+
+/* ---------- Art svg ---------- */
+.artsvg{--c2:color-mix(in srgb,var(--c) 26%,var(--paper))}
+.artsvg .sky{fill:var(--c2)}
+.artsvg .ink *{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.artsvg .ink .p{fill:var(--paper)}
+.artsvg .ink .t{fill:var(--c2)}
+.artsvg .ink .k{fill:var(--ink)}
+.artsvg .ink .h{fill:url(#hatch)}
+.artsvg .ink .hd{fill:url(#hatchd)}
+.artsvg .ink .pl{stroke:var(--paper)}
+.artsvg .ink text{stroke:none}
+.artsvg .wash *{fill:var(--c);stroke:none}
+.artsvg .wash .n,.artsvg .wash .k,.artsvg .wash .h,.artsvg .wash .hd,.artsvg .wash .p,.artsvg .wash .t,.artsvg .wash text{display:none}
+
+/* ---------- Deck view ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 24px}
+.chip{background:none;border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:2px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--gold);color:var(--text);box-shadow:inset 0 0 0 1px var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:20px 16px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}}
+.grid .item{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.grid .item:hover .card{transform:translateY(-3px)} .grid .card{transition:transform .2s}
+
+/* ---------- Guide ---------- */
+.guide{max-width:46em;margin:34px auto 0}
+.guide h2{font-size:1.6rem;margin:2.2em 0 .5em;font-weight:600}
+.guide h2:first-child{margin-top:0}
+.guide h3{font-size:1.1rem;margin:1.4em 0 .3em;color:var(--gold);font-style:italic;font-weight:600}
+.guide p,.guide li{max-width:40em}
+.guide ol,.guide ul{padding-left:1.3em}
+.guide li{margin:.35em 0}
+.guide dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0}
+.guide dt{font-weight:600}.guide dd{margin:0;color:var(--muted)}
+.guide code{background:var(--panel);border:1px solid var(--line);padding:1px 6px;border-radius:2px;font-size:.88em}
+.guide pre{background:var(--panel);border:1px solid var(--line);padding:12px 14px;overflow:auto;border-radius:2px;font-size:.88rem}
+.swatches{display:flex;flex-wrap:wrap;gap:12px 22px;margin:10px 0}
+.sw{display:flex;align-items:center;gap:9px}.sw svg{width:20px;height:20px}
+
+/* ---------- Sheet ---------- */
+dialog{border:1px solid var(--gold);background:var(--night);color:var(--text);padding:0;max-width:min(880px,94vw);width:100%;max-height:92vh;border-radius:3px}
+dialog::backdrop{background:rgba(8,5,3,.82)}
+.sheetin{display:grid;gap:22px;padding:22px;overflow:auto;max-height:90vh}
+@media(min-width:760px){.sheetin{grid-template-columns:320px 1fr;padding:28px}}
+.sheetcard{width:min(320px,72vw);margin:0 auto}
+.sheettext h2{margin:0;font-size:1.7rem;line-height:1.15}
+.sheettext .sub{margin:4px 0 16px;color:var(--muted);font-style:italic}
+.sheettext .q{font-size:1.25rem;line-height:1.4}
+.sheettext .push{font-size:1.02rem}
+.mods{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}
+.modout{margin:10px 0 0;padding:12px 14px;border-left:3px solid var(--gold);background:var(--panel)}
+.file{color:var(--muted);font-size:.82rem;margin-top:22px}
+.closer{justify-self:end}
+textarea.copybox{min-height:200px;font-size:.92rem}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--gold);color:var(--ink);padding:9px 18px;border-radius:2px;font-weight:600;z-index:99;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+
+
+/* ---------- Mobile optimisation ---------- */
+@media(max-width:700px){
+  body{font-size:16px;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .app{padding:calc(16px + env(safe-area-inset-top)) 16px 28px}
+  .top{display:block;padding-bottom:14px}
+  h1{font-size:2rem}
+  .tag{font-size:.98rem;margin-top:6px}
+  /* bottom tab bar, in thumb reach */
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:50;gap:0;background:rgba(21,16,13,.97);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;min-height:56px;padding:8px 4px;font-size:.98rem;border-bottom:0;border-top:3px solid transparent}
+  nav button[aria-selected="true"]{border-top-color:var(--gold)}
+  /* setup */
+  .setup{margin-top:20px;gap:0}
+  .pilewrap{display:none}
+  .controls{gap:18px}
+  textarea{min-height:84px}
+  .spreads{grid-template-columns:1fr 1fr;gap:8px}
+  .spreads .opt{padding:10px 12px;min-height:48px}
+  .spreads .opt b{font-size:1rem}
+  .spreads .opt span{font-size:.84rem}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .actions .btn{min-height:50px;padding:12px 10px}
+  #draw{grid-column:1/-1;min-height:54px;font-size:1.05rem}
+  .table{margin-top:26px;gap:26px}
+  .slot{scroll-margin-top:12px}
+  .q{font-size:1.02rem}
+  .slotbtns{gap:22px}
+  .slotbtns .link,.link{padding:10px 0;font-size:1rem}
+  /* deck */
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:18px -16px 18px;padding:0 16px 4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;flex:none;min-height:44px}
+  .grid{grid-template-columns:1fr 1fr;gap:16px 12px}
+  /* guide */
+  .guide{margin-top:22px}
+  .guide h2{font-size:1.4rem}
+  .guide dl{grid-template-columns:1fr;gap:0}
+  .guide dt{margin-top:.7em}
+  .guide pre{font-size:.8rem}
+  /* card sheet becomes a full-screen view */
+  dialog{max-width:100vw;width:100vw;max-height:100dvh;height:100dvh;border:0;border-radius:0}
+  .sheetin{max-height:100dvh;height:100%;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));gap:18px}
+  .sheetcard{width:min(250px,62vw)}
+  .sheettext h2{font-size:1.5rem}
+  .sheettext .q{font-size:1.18rem}
+  .mods{flex-direction:column}
+  .mods .btn{min-height:50px}
+  .closer{position:sticky;bottom:0;justify-self:stretch;min-height:52px;width:100%}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+  .spreads{grid-template-columns:1fr}
+  .slot{grid-template-columns:minmax(100px,34%) 1fr;gap:12px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .inner{transition:none}.slot.dealt{animation:none}.pile .card,.grid .card{transition:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Shared SVG resources -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1c1511" stroke-width="1.5"/></pattern>
+    <pattern id="hatchd" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="#1c1511" stroke-width="1.7"/></pattern>
+    <pattern id="hlines" width="6" height="6" patternUnits="userSpaceOnUse"><line x1="0" y1="3" x2="6" y2="3" stroke="#1c1511" stroke-width=".8"/></pattern>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.11  0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 -1.5 1.05"/></filter>
+    <symbol id="g-club" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4.6"/><circle cx="6.5" cy="14" r="4.6"/><circle cx="17.5" cy="14" r="4.6"/><path d="M11 13h2l1.8 9H9.2z"/></symbol>
+    <symbol id="g-diamond" viewBox="0 0 24 24"><path d="M12 1l8 11-8 11-8-11z"/></symbol>
+    <symbol id="g-spade" viewBox="0 0 24 24"><path d="M12 1C8 7 3 10 3 14.5a4.5 4.5 0 0 0 8 2.8L9.5 23h5L13 17.3a4.5 4.5 0 0 0 8-2.8C21 10 16 7 12 1z"/></symbol>
+    <symbol id="g-heart" viewBox="0 0 24 24"><path d="M12 22C4 16 2 11.5 2 8.5A5 5 0 0 1 12 6a5 5 0 0 1 10 2.5C22 11.5 20 16 12 22z"/></symbol>
+    <symbol id="g-star" viewBox="0 0 24 24"><path d="M12 1l2.8 8.2L23 12l-8.2 2.8L12 23l-2.8-8.2L1 12l8.2-2.8z"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>The Strategy Oracle</h1>
+      <p class="tag">A tarot deck for work. Bring an idea; the cards bring the questions.</p>
+    </div>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-draw" aria-selected="true" data-view="draw">Draw</button>
+      <button role="tab" id="tab-deck" aria-selected="false" data-view="deck">The deck</button>
+      <button role="tab" id="tab-guide" aria-selected="false" data-view="guide">How to use it</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- DRAW -->
+    <section id="view-draw" aria-labelledby="tab-draw">
+      <div class="setup">
+        <div class="controls">
+          <div>
+            <label class="lbl" for="idea">The idea we're testing</label>
+            <textarea id="idea" placeholder="One specific sentence. e.g. Launch a subscription tier for independent clinics."></textarea>
+          </div>
+          <fieldset>
+            <legend>Choose a spread</legend>
+            <div class="spreads" id="spreads"></div>
+          </fieldset>
+          <div class="actions">
+            <button class="btn" id="draw">Draw the cards</button>
+            <button class="btn ghost" id="revealAll" hidden>Turn all over</button>
+            <button class="btn ghost" id="copy" hidden>Copy reading</button>
+          </div>
+        </div>
+        <div class="pilewrap">
+          <button class="pile" id="pile" aria-label="Draw the cards"><div id="pilecard"></div></button>
+        </div>
+      </div>
+      <div class="table" id="table" aria-live="polite"></div>
+    </section>
+
+    <!-- DECK -->
+    <section id="view-deck" hidden aria-labelledby="tab-deck">
+      <div class="chips" id="chips" role="group" aria-label="Filter cards"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="view-guide" hidden aria-labelledby="tab-guide">
+      <article class="guide" id="guide"></article>
+    </section>
+  </main>
+</div>
+
+<dialog id="sheet" aria-label="Card detail"><div class="sheetin" id="sheetin"></div></dialog>
+<dialog id="copydlg" aria-label="Copy reading"><div class="sheetin" style="grid-template-columns:1fr">
+  <h2 style="margin:0">Your reading</h2><p style="margin:0;color:var(--muted)">Select all and copy.</p>
+  <textarea class="copybox" id="copybox" readonly></textarea>
+  <button class="btn closer" id="copyclose">Close</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ====================================================================
+   CONFIG
+   To swap in real artwork: put images in a folder next to this file,
+   named after each card's id (e.g. tech-01.png), then set artFolder
+   to that folder, e.g. "art/". Leave null to use the built-in artwork.
+   ==================================================================== */
+const CONFIG = { artFolder: null, artExt: "png" };
+
+/* ---------------- Data ---------------- */
+const SUITS = {
+  tech:        { name:"Technology",  color:"#2f5f8f", glyph:"g-club",    back:"tech",
+                 desc:"The tools, platforms, data and capabilities the idea depends on." },
+  customer:    { name:"Customer",    color:"#b23a2e", glyph:"g-diamond", back:"customer",
+                 desc:"The people you serve: what they need, expect and quietly put up with." },
+  competition: { name:"Competition", color:"#c4912a", glyph:"g-spade",   back:"competition",
+                 desc:"Rivals, substitutes and new entrants, and what you can learn from them." },
+  macro:       { name:"Macro",       color:"#4f7a3f", glyph:"g-heart",   back:"macro",
+                 desc:"The wider world: economy, regulation, society and the environment." }
+};
+const SUIT_ORDER = ["tech","customer","competition","macro"];
+
+const RANKS = [
+  {short:"A", name:"Ace",   label:"Identity",          sym:"mirror",   gist:"Who we are, and how that shows up."},
+  {short:"2", name:"Two",   label:"Strengths",         sym:"pillar",   gist:"What holds the idea up."},
+  {short:"3", name:"Three", label:"Blind spots",       sym:"eye",      gist:"What we can't see from where we stand."},
+  {short:"4", name:"Four",  label:"Vulnerability",     sym:"shield",   gist:"Where a single hit could get through."},
+  {short:"5", name:"Five",  label:"Weakness",          sym:"chain",    gist:"What is already not good enough."},
+  {short:"6", name:"Six",   label:"Value",             sym:"scales",   gist:"Where the real worth is."},
+  {short:"7", name:"Seven", label:"Loss / missing",    sym:"puzzle",   gist:"What we're giving up or leaving out."},
+  {short:"8", name:"Eight", label:"Fear",              sym:"mask",     gist:"What we dread, and whether it's earned."},
+  {short:"9", name:"Nine",  label:"Longing",           sym:"star",     gist:"What we'd wish for if we dared."},
+  {short:"10",name:"Ten",   label:"Learning",          sym:"book",     gist:"What we need to find out."},
+  {short:"J", name:"Jack",  label:"Fighting / resisting", sym:"swords",gist:"Where something pushes back."},
+  {short:"Q", name:"Queen", label:"Loving",            sym:"heart",    gist:"What we genuinely care about."},
+  {short:"K", name:"King",  label:"Ruling",            sym:"crown",    gist:"Where we could lead."}
+];
+
+// rows: one per rank; arrays are in SUIT_ORDER (tech, customer, competition, macro)
+const ROWS = [
+ { names:["The Machine's Mirror","The Guest's Mirror","The Rival's Mirror","The World's Mirror"],
+   q:["How is our identity intertwined with our technological landscape?",
+      "How does our identity align with the needs and expectations of our customers?",
+      "How does our identity set us apart from competitors? What makes it distinctive?",
+      "How does our identity align with the broader societal and environmental context?"],
+   p:["Strip out the tools. What would still be recognisably us?",
+      "Describe us the way a customer would to a friend. Does it match?",
+      "If our logo vanished, what would a customer still know was ours?",
+      "Which of our stated values would a stranger actually see in what we do?"]},
+ { names:["The Pillar of Steel","The Pillar of Trust","The Pillar of Advantage","The Pillar of Goodwill"],
+   q:["What strengths in our organisation are closely linked to our technological capabilities?",
+      "Where are our strengths in how we interact with our customers?",
+      "What strengths give us a competitive edge in the market?",
+      "What strengths in our organisation contribute positively to the macro environment?"],
+   p:["Which capability would take a rival three years to copy?",
+      "Name a moment customers would retell. What made it possible?",
+      "Where do we win without trying? Can the idea use that?",
+      "Where does our good work spill over to others for free?"]},
+ { names:["The Machine's Blind Eye","The Unseen Guest","The Rival's Shadow","The Eclipse"],
+   q:["What blind spots do we have regarding the role of technology in our strategy?",
+      "What blind spots do we have in understanding the evolving expectations and behaviours of our customers?",
+      "What blind spots do we have regarding our understanding of competitors and their strategies?",
+      "What blind spots exist in our understanding of the broader societal and environmental influences on our strategy?"],
+   p:["Which technology are we dismissing because it's \u201cnot for our kind of business\u201d?",
+      "When did we last watch a customer use us without stepping in to help?",
+      "Who are we not counting as a competitor?",
+      "Which trend do we file under \u201cnot our problem\u201d?"]},
+ { names:["The Cracked Firewall","The Wavering Loyalty","The Open Flank","The Cracked Shelter"],
+   q:["In what ways does our reliance on technology expose vulnerabilities in our strategy?",
+      "How do customer preferences expose vulnerabilities in our current strategy?",
+      "How do our vulnerabilities create opportunities for competitors, and how can we address them?",
+      "How are we vulnerable to changes in the macro environment, and how can we mitigate these vulnerabilities?"],
+   p:["If one system, vendor or person vanished tomorrow, what stops?",
+      "What would make our most loyal customer quietly leave?",
+      "If you were them, where would you attack us?",
+      "Which single outside shock would hurt most, and how early would we notice?"]},
+ { names:["The Snapped Cable","The Snapped Promise","The Snapped Line","The Snapped Tether"],
+   q:["How does our technological landscape contribute to our strategic weaknesses?",
+      "How do our weaknesses impact the satisfaction and loyalty of our customers?",
+      "In what ways do our weaknesses make us susceptible to competitive pressures?",
+      "In what ways do our weaknesses impact our ability to adapt to changes in the macro environment?"],
+   p:["Which workaround has quietly become a permanent part of the plan?",
+      "Where do we let customers down so routinely we've stopped noticing?",
+      "Where do rivals already beat us, and we've decided it doesn't matter?",
+      "What would have to change for us to move at the pace the world needs?"]},
+ { names:["The Measure of Craft","The Measure of Delight","The Measure of Rivals","The Measure of the Commons"],
+   q:["Where does technology drive the most value for our strategy?",
+      "Where can we drive the most value for our customers?",
+      "What value can we derive from our competitors?",
+      "What value can we contribute to the broader environment?"],
+   p:["Which technology would customers miss most if we switched it off?",
+      "What do customers value that never appears on the invoice?",
+      "What's one thing a rival does that we could learn, borrow or partner on?",
+      "Who benefits from the idea beyond customers and shareholders?"]},
+ { names:["The Missing Module","The Missing Guest","The Missing Move","The Missing Season"],
+   q:["What opportunities or elements are we losing by not fully embracing certain technologies?",
+      "What potential opportunities or elements are missing in our customer engagement strategy?",
+      "What potential opportunities or elements are we losing by not fully understanding our competitors?",
+      "What opportunities or elements are we losing by not fully embracing our role in the broader macro environment?"],
+   p:["What are we paying to avoid, in speed, quality or talent?",
+      "Which customers, or which moments, are we missing entirely?",
+      "What do rivals know about our customers that we don't?",
+      "What do we miss by treating the wider world as someone else's job?"]},
+ { names:["The Ghost in the Machine","The Face at the Window","The Rival at the Gate","The Gathering Storm"],
+   q:["What do we worry about with respect to technology? Is that fear justified?",
+      "What fears or concerns hinder us from fully meeting the needs of our customers?",
+      "What fears or concerns do we need to confront when it comes to competing in the market?",
+      "What fears or concerns hinder us from aligning our strategy with positive societal and environmental impact?"],
+   p:["Say the fear out loud. What's the evidence for it, and against?",
+      "What do we avoid asking customers because we dread the answer?",
+      "Which competitor move do we hope never happens?",
+      "What do we fear regulators, communities or critics might say?"]},
+ { names:["The Distant Spark","The Lit Window","The Summit Star","The Morning Star"],
+   q:["What technology capabilities do we long for?",
+      "What aspirations or long-term goals are connected to understanding and serving our customers better?",
+      "What aspirations or long-term goals are connected to how we view and engage with our competitors?",
+      "What aspirations or long-term goals are connected to contributing positively to the macro environment?"],
+   p:["If it worked perfectly, what could we build next?",
+      "What do we want customers to say about us in five years?",
+      "Who do we secretly want to be like?",
+      "What would we be proud to have changed in the world?"]},
+ { names:["The Apprentice's Candle","The Listener's Candle","The Spy's Notebook","The Almanac"],
+   q:["What do we need to learn about our use of technology going forward?",
+      "How can we continuously learn and adapt to better meet the changing demands of our customers?",
+      "How can we continuously learn from competitors to enhance our own strategic approach?",
+      "How can we continuously learn and adapt to be more socially and environmentally responsible?"],
+   p:["What's the cheapest experiment that would teach us the most?",
+      "What's the shortest route from a customer's complaint to a change?",
+      "Who is doing something we'd never do, and getting away with it?",
+      "Who is already ahead of us on this, and what would they teach us?"]},
+ { names:["The Clash of Old and New","The Clash of Expectations","The Duel","The Clash with the Times"],
+   q:["Where is our technology at odds with our strategic ambitions?",
+      "Where do we encounter resistance or challenges in aligning our strategy with customer expectations?",
+      "Where do we encounter resistance or challenges in responding to competitive pressures?",
+      "Where do we encounter resistance or challenges in integrating social and environmental considerations into our strategy?"],
+   p:["Which old system or habit is quietly fighting the new idea?",
+      "Who in the customer's world says \u201cno\u201d, and why?",
+      "What are we doing only because they are?",
+      "What would we have to give up to take this seriously?"]},
+ { names:["The Beloved Tool","The Open Heart","The Honoured Rival","The Heart of the World"],
+   q:["What do we love about what technology can do for us? How can we leverage this?",
+      "What do we genuinely love about our customers, and does the idea honour it?",
+      "In what ways can we appreciate and learn from what our competitors do well?",
+      "In what ways can we express genuine care and love for the broader societal and environmental context?"],
+   p:["What makes the technology a pleasure for the people who use it daily?",
+      "Which customers would we happily keep forever, and what do they have in common?",
+      "Which rival do we quietly respect, and what do they do well?",
+      "Where do we already care without being asked?"]},
+ { names:["The Crown of Code","The Crown of the Host","The Champion's Crown","The Steward's Crown"],
+   q:["Where does technology allow us to dominate?",
+      "How does our strategy empower us to rule in the market by satisfying and leading our customers?",
+      "How does our strategy position us to rule and lead within the competitive landscape?",
+      "How does our strategy position us to rule and lead responsibly within the broader macro environment?"],
+   p:["Where could we set the standard that others copy?",
+      "What would leading our customers, rather than following them, look like?",
+      "What would winning look like in three years, and who would notice?",
+      "How do we lead without taking more than our share?"]}
+];
+
+const MAJORS = [
+ {title:"The Keyhole",   sym:"keyhole",   q:"Why? Why not?",
+  p:"Write one honest reason for and one against. Which would you bet on?"},
+ {title:"The Hourglass", sym:"hourglass", q:"Why now?",
+  p:"What changed that makes this possible, or urgent? What if we waited a year?"},
+ {title:"The Locked Door", sym:"door",    q:"What does it mean we don't, or can't, do?",
+  p:"Every yes is a hundred noes. Which of them will we miss?"},
+ {title:"The Anchor",    sym:"anchor",    q:"What's the cost of not doing it?",
+  p:"Put a number or a story on standing still. Who pays?"},
+ {title:"The Raven",     sym:"raven",     q:"What would our competitors say?",
+  p:"Write the headline they'd run. Then the one they'd whisper."},
+ {title:"The Chalice",   sym:"chalice",   q:"How would our people feel if it works?",
+  p:"Who gets the credit, the workload, the pressure? Are they ready?"},
+ {title:"The Vigil",     sym:"candle",    q:"How would our people feel if it fails?",
+  p:"What would we wish we'd said beforehand? Say it now."},
+ {title:"The Abyss",     sym:"abyss",     q:"What's the worst that could happen?",
+  p:"Make it vivid. Then name the earliest warning sign, and what we'd do."}
+];
+const FATES = [
+ {title:"The Stars Are Aligned", sym:"sun", color:"#d29a1c",
+  q:"Everything breaks our way. Funding lands, customers cheer, rivals blink. What do we do with the luck?",
+  p:"Is it still the right idea when it's easy? What would we do bigger?"},
+ {title:"The Unluckiest", sym:"storm", color:"#4a5a70",
+  q:"Everything that can go wrong does. What survives, and what do we wish we'd done first?",
+  p:"Which assumption broke first? Could we test it this month?"}
+];
+const JOKER = {title:"The Brief", sym:"signpost", color:"#2f7f7a",
+  q:"What's the problem we're solving?",
+  p:"Say it in one sentence without naming the solution. Who has this problem, and how would they know it's gone?"};
+
+const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X"];
+const pad = n => String(n).padStart(2,"0");
+
+const CARDS = [];
+SUIT_ORDER.forEach((sk,si)=>{
+  RANKS.forEach((r,ri)=>{
+    CARDS.push({
+      id:`${sk}-${pad(ri+1)}`, kind:"lens", suit:sk, rank:ri,
+      title:ROWS[ri].names[si], sub:`${r.label} \u00b7 ${r.name} of ${SUITS[sk].name}`,
+      tl:r.short, tr:SUITS[sk].name, glyph:SUITS[sk].glyph,
+      question:ROWS[ri].q[si], push:ROWS[ri].p[si],
+      color:SUITS[sk].color, sym:r.sym, back:SUITS[sk].back, seed:100+si*20+ri
+    });
+  });
+});
+MAJORS.forEach((m,i)=>CARDS.push({
+  id:`major-${pad(i+1)}`, kind:"major", title:m.title, sub:"Challenge \u00b7 Pressure test",
+  tl:ROMAN[i], tr:"Challenge", glyph:"g-star", question:m.q, push:m.p,
+  color:"#6a477a", sym:m.sym, back:"rays", seed:300+i}));
+FATES.forEach((m,i)=>CARDS.push({
+  id:`fate-${pad(i+1)}`, kind:"fate", title:m.title, sub:"Fate \u00b7 Twist the scenario",
+  tl:ROMAN[8+i], tr:"Fate", glyph:"g-star", question:m.q, push:m.p,
+  color:m.color, sym:m.sym, back:"rays", seed:400+i}));
+CARDS.push({id:"joker", kind:"joker", title:JOKER.title, sub:"The Brief \u00b7 Frame the problem",
+  tl:"0", tr:"The Brief", glyph:"g-star", question:JOKER.q, push:JOKER.p,
+  color:JOKER.color, sym:JOKER.sym, back:"rays", seed:500});
+
+/* ---------------- Illustration engine ---------------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NS = 'style="stroke:none"';
+
+const BACKDROPS = {
+  tech(r){
+    let s='<path class="n" d="M0 40H34V20H70M0 78H18V96H40M220 30H186V50H152M220 76H204V92"/>';
+    [[70,20],[40,96],[152,50],[204,92]].forEach(p=>s+=`<circle class="p" cx="${p[0]}" cy="${p[1]}" r="3.6"/>`);
+    let x=-4;
+    while(x<220){
+      const w=16+Math.floor(r()*16), h=40+Math.floor(r()*46);
+      s+=`<rect x="${x}" y="${250-h}" width="${w}" height="${h}"/>`;
+      for(let wy=250-h+7;wy<240;wy+=10)for(let wx=x+4;wx<x+w-4;wx+=7)if(r()>.45)s+=`<rect class="k" ${NS} x="${wx}" y="${wy}" width="3" height="4"/>`;
+      x+=w+3;
+    }
+    s+='<path d="M12 222L17 166L22 222Z"/><path class="n" d="M17 166V150M9 158H25M11 152H23"/>';
+    return s;
+  },
+  customer(r){
+    let s='<path d="M0 216Q55 182 112 204T220 192V250H0Z"/>';
+    for(let i=0;i<6;i++){
+      const x=8+i*37+Math.floor(r()*8), y=212+Math.floor(r()*14), w=20+Math.floor(r()*8), h=14+Math.floor(r()*8);
+      s+=`<rect class="p" x="${x}" y="${y}" width="${w}" height="${h}"/><path d="M${x-3} ${y}L${x+w/2} ${y-13}L${x+w+3} ${y}Z"/><rect class="k" ${NS} x="${x+w/2-2}" y="${y+4}" width="4" height="7"/>`;
+    }
+    s+='<path class="n" d="M0 18Q110 56 220 18"/>';
+    for(let i=1;i<9;i++){const t=i/9,u=1-t;const x=u*u*0+2*u*t*110+t*t*220,y=u*u*18+2*u*t*53+t*t*18;
+      s+=`<path class="${i%2?'':'p'}" d="M${(x-6).toFixed(1)} ${y.toFixed(1)}L${(x+6).toFixed(1)} ${y.toFixed(1)}L${x.toFixed(1)} ${(y+13).toFixed(1)}Z"/>`;}
+    return s;
+  },
+  competition(r){
+    let s='<path d="M0 250V132H8V122H18V132H28V122H38V132H48V250Z"/><path d="M220 250V132H212V122H202V132H192V122H182V132H172V250Z"/>';
+    s+='<path class="n" d="M0 150H48M0 168H48M0 186H48M0 204H48M220 150H172M220 168H172M220 186H172M220 204H172"/>';
+    s+='<path class="n" d="M23 122V84M197 122V84"/><path d="M23 84L54 93L23 102Z"/><path d="M197 84L166 93L197 102Z"/>';
+    for(let row=0;row<2;row++)for(let i=0;i<10;i++){
+      const on=(i+row)%2===0;
+      s+=`<rect class="${on?'k':'p'}" x="${i*22}" y="${222+row*14}" width="22" height="14"/>`;
+    }
+    return s;
+  },
+  macro(r){
+    let s='<path d="M0 240L40 190L66 214L108 168L150 218L184 194L220 234V250H0Z"/>';
+    s+='<path class="p" d="M108 168L97 184L108 180L117 187ZM40 190L32 200L41 197L47 202Z"/>';
+    s+='<circle class="p" cx="190" cy="38" r="13"/>';
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;s+=`<path class="n" d="M${(190+18*Math.cos(a)).toFixed(1)} ${(38+18*Math.sin(a)).toFixed(1)}L${(190+26*Math.cos(a)).toFixed(1)} ${(38+26*Math.sin(a)).toFixed(1)}"/>`;}
+    s+='<path class="p" d="M10 52Q8 40 22 40Q28 28 42 34Q58 32 58 48Z"/><path class="p" d="M44 78Q42 68 54 68Q60 58 72 64Q84 62 84 76Z"/>';
+    let w='M0 246';for(let i=0;i<14;i++)w+='q8 -7 16 0';
+    s+=`<path class="n" d="${w}"/>`;
+    return s;
+  },
+  rays(r){
+    let s='<path d="M0 238Q55 220 110 236T220 230V250H0Z"/>';
+    for(let i=0;i<28;i++){const a=i*Math.PI*2/28,r1=88,r2=i%2?118:150;
+      s+=`<path class="n" d="M${(110+r1*Math.cos(a)).toFixed(1)} ${(120+r1*Math.sin(a)).toFixed(1)}L${(110+r2*Math.cos(a)).toFixed(1)} ${(120+r2*Math.sin(a)).toFixed(1)}"/>`;}
+    [[18,22],[200,20],[14,226],[206,226],[24,128],[198,132]].forEach(p=>{
+      const x=p[0]+Math.floor(r()*8)-4,y=p[1]+Math.floor(r()*8)-4;
+      s+=`<path class="p" d="M${x} ${y-6}L${x+2} ${y-2}L${x+6} ${y}L${x+2} ${y+2}L${x} ${y+6}L${x-2} ${y+2}L${x-6} ${y}L${x-2} ${y-2}Z"/>`;});
+    return s;
+  }
+};
+
+const SYMBOLS = {
+  mirror:()=>`<ellipse cx="110" cy="98" rx="44" ry="54"/><ellipse class="p" cx="110" cy="98" rx="34" ry="44"/>
+    <path d="M103 150L99 198Q110 208 121 198L117 150Z"/><path class="n" d="M104 168H116M103 180H117"/>
+    <circle class="k" cx="99" cy="94" r="3.2"/><circle class="k" cx="121" cy="94" r="3.2"/><path class="n" d="M97 114Q110 124 123 114"/>
+    <path class="n" d="M88 74Q96 62 108 60"/><circle cx="110" cy="46" r="4"/><circle cx="64" cy="98" r="3.5"/><circle cx="156" cy="98" r="3.5"/>`,
+  pillar:()=>`<rect x="76" y="50" width="68" height="12"/><rect x="84" y="62" width="52" height="8"/>
+    <path d="M90 70H130L126 178H94Z"/><path class="n" d="M101 72L99 176M110 72V176M119 72L121 176"/>
+    <path class="h" d="M120 70H130L126 178H116Z"/><rect x="80" y="178" width="60" height="10"/><rect x="72" y="188" width="76" height="12"/>`,
+  eye:()=>`<path d="M36 120Q110 46 184 120Q110 194 36 120Z"/><circle cx="110" cy="120" r="32"/><circle class="k" cx="110" cy="120" r="14"/>
+    <circle class="p" cx="103" cy="113" r="4.5"/>
+    <path class="hd" d="M110 56Q154 66 184 120Q154 174 110 184Z"/>
+    <path class="n" d="M58 96L48 84M84 80L78 66M110 72V56M136 80L142 66M162 96L172 84"/>`,
+  shield:()=>`<path d="M58 56H162V122Q162 172 110 200Q58 172 58 122Z"/><path class="p" d="M70 68H150V120Q150 160 110 182Q70 160 70 120Z"/>
+    <path class="n" d="M110 80V160M84 108H136"/>
+    <path class="k" d="M124 54L112 92L130 104L106 136L124 154L106 204L103 204L116 152L98 134L122 104L104 92L116 54Z"/>`,
+  chain:()=>`<rect x="86" y="30" width="48" height="68" rx="24"/><rect class="p" x="97" y="44" width="26" height="40" rx="13"/>
+    <rect x="86" y="146" width="48" height="68" rx="24"/><rect class="p" x="97" y="160" width="26" height="40" rx="13"/>
+    <path class="k" d="M95 98L103 112L110 100L118 114L126 98Z"/><path class="k" d="M95 146L103 134L110 144L118 130L126 146Z"/>
+    <path class="n" d="M76 122L62 118M144 122L158 118M82 108L68 98M138 108L152 98M82 136L68 146M138 136L152 146M110 124V120"/>`,
+  scales:()=>`<circle cx="110" cy="48" r="8"/><path d="M106 56H114V190H106Z"/><path d="M80 198H140L130 186H90Z"/>
+    <path d="M38 76H182V83H38Z"/>
+    <path class="n" d="M52 83L30 140M52 83L74 140M168 83L146 126M168 83L190 126"/>
+    <path d="M20 140H84Q78 164 52 164Q26 164 20 140Z"/><path d="M138 126H198Q192 146 168 146Q144 146 138 126Z"/>
+    <circle class="p" cx="40" cy="130" r="10"/><circle class="p" cx="60" cy="132" r="9"/><circle class="p" cx="50" cy="116" r="10"/>
+    <path class="n" d="M46 116H54M50 111V121"/>`,
+  puzzle:()=>{let s='';for(let j=0;j<3;j++)for(let i=0;i<3;i++){const x=54+i*38,y=64+j*38;
+      if(i===1&&j===1){s+=`<rect class="n" x="${x}" y="${y}" width="34" height="34" stroke-dasharray="5 5"/><text class="k" x="${x+17}" y="${y+26}" text-anchor="middle" font-size="26" font-family="Georgia,serif">?</text>`;}
+      else{s+=`<rect class="${(i+j)%2?'':'p'}" x="${x}" y="${y}" width="34" height="34"/>`;
+        if((i+j)%2===0&&!(i===1&&j===1))s+=`<circle class="n" cx="${x+17}" cy="${y+17}" r="6"/>`;}}
+    return s+`<path class="n" d="M72 190Q110 204 148 190"/>`;},
+  mask:()=>`<path class="k" d="M60 70L50 38L76 60L90 28L104 56L110 22L116 56L130 28L144 60L170 38L160 70Q110 52 60 70Z"/>
+    <path d="M60 70Q110 44 160 70Q168 130 140 170Q110 200 80 170Q52 130 60 70Z"/>
+    <path class="k" d="M74 100Q88 90 102 104Q88 116 74 100ZM118 104Q132 90 146 100Q132 116 118 104Z"/>
+    <path class="k" d="M86 156Q110 134 134 156Q110 148 86 156Z"/>
+    <path class="n" d="M70 84L100 94M150 84L120 94M110 108L104 134H116M84 116Q80 134 84 148M136 116Q140 134 136 148"/>`,
+  star:()=>{const p=[];for(let i=0;i<16;i++){const a=Math.PI*2*i/16-Math.PI/2,r=i%2?22:84;p.push((110+r*Math.cos(a)).toFixed(1)+','+(120+r*Math.sin(a)).toFixed(1));}
+    return `<polygon points="${p.join(' ')}"/><circle class="p" cx="110" cy="120" r="15"/><circle class="n" cx="110" cy="120" r="34" stroke-dasharray="3 5"/>
+    <path class="h" d="M110 36L116 98L194 120L110 120Z"/>`;},
+  book:()=>`<rect x="94" y="140" width="32" height="8"/><rect x="102" y="92" width="16" height="50"/>
+    <path class="p" d="M110 54Q126 76 119 90Q110 98 101 90Q94 76 110 54Z"/><path class="k" d="M110 72Q117 82 110 90Q103 82 110 72Z"/>
+    <path class="n" d="M76 72L62 64M144 72L158 64M70 100L54 100M150 100L166 100"/>
+    <path d="M46 150Q78 134 110 150Q142 134 174 150V196Q142 180 110 196Q78 180 46 196Z"/>
+    <path class="p" d="M53 152Q80 142 106 154V188Q80 178 53 188ZM114 154Q140 142 167 152V188Q140 178 114 188Z"/>
+    <path class="n" d="M62 162Q82 156 98 164M62 172Q82 166 98 174M62 182Q82 176 98 184M122 164Q138 156 158 162M122 174Q138 166 158 172M122 184Q138 176 158 182"/>`,
+  swords:()=>{const sw=a=>`<g transform="rotate(${a} 110 120)"><path class="p" d="M103 26L110 14L117 26V152H103Z"/><path class="n" d="M110 28V148"/>
+      <rect x="82" y="152" width="56" height="11" rx="4"/><rect x="105" y="163" width="10" height="32" rx="3"/><circle cx="110" cy="203" r="8"/></g>`;
+    return sw(-38)+sw(38);},
+  heart:()=>`<path d="M110 194C38 144 34 82 76 74C96 70 106 82 110 94C114 82 124 70 144 74C186 82 182 144 110 194Z"/>
+    <path class="h" d="M146 76C184 84 180 142 110 194C150 150 160 110 146 76Z"/>
+    <path class="p" d="M64 96Q70 80 86 80Q74 88 72 104Z"/>
+    <path class="p" d="M110 18Q132 42 123 62Q110 76 97 62Q88 42 110 18Z"/><path class="k" d="M110 40Q118 52 110 62Q102 52 110 40Z"/>
+    <path class="n" d="M52 124Q110 150 168 124M36 62L22 54M184 62L198 54M22 112L8 114M198 112L212 114"/>`,
+  crown:()=>`<path d="M48 162L36 78L80 112L110 58L140 112L184 78L172 162Z"/><path class="h" d="M110 58L140 112L184 78L172 162H110Z"/>
+    <rect class="p" x="48" y="162" width="124" height="26" rx="3"/>
+    <circle class="k" cx="78" cy="175" r="5.5"/><circle class="k" cx="110" cy="175" r="6.5"/><circle class="k" cx="142" cy="175" r="5.5"/>
+    <circle class="p" cx="36" cy="72" r="8"/><circle class="p" cx="110" cy="50" r="9"/><circle class="p" cx="184" cy="72" r="8"/>`,
+  keyhole:()=>`<circle cx="110" cy="116" r="78"/><circle class="p" cx="110" cy="116" r="62"/>
+    <circle class="k" cx="110" cy="104" r="18"/><path class="k" d="M99 112H121L128 166H92Z"/>
+    <path class="n" d="M110 22V8M52 44L42 34M168 44L178 34"/>`,
+  hourglass:()=>`<rect x="66" y="38" width="88" height="12" rx="2"/><rect x="66" y="190" width="88" height="12" rx="2"/>
+    <path class="n" d="M74 50V190M146 50V190"/>
+    <path class="p" d="M80 50H140Q140 98 116 120Q140 142 140 190H80Q80 142 104 120Q80 98 80 50Z"/>
+    <path d="M92 58H128Q126 88 112 104H108Q94 88 92 58Z"/><path d="M82 190Q110 148 138 190Z"/><path class="n" d="M110 108V160"/>`,
+  door:()=>`<path d="M62 202V92Q62 42 110 42Q158 42 158 92V202Z"/><path class="p" d="M74 196V94Q74 56 110 56Q146 56 146 94V196Z"/>
+    <path class="n" d="M92 62V196M110 56V196M128 62V196"/>
+    <path class="n" d="M96 128V112Q96 96 110 96Q124 96 124 112V128" stroke-width="5"/><rect x="88" y="126" width="44" height="36" rx="4"/><circle class="k" cx="110" cy="142" r="5"/>`,
+  anchor:()=>`<circle class="n" cx="110" cy="50" r="13" stroke-width="5"/><path d="M106 62H114V168H106Z"/><rect x="80" y="76" width="60" height="9" rx="3"/>
+    <path d="M42 128Q48 190 110 198Q172 190 178 128L158 146Q150 172 110 180Q70 172 62 146Z"/><path d="M42 128L32 152L62 148ZM178 128L188 152L158 148Z"/>
+    <path class="n" d="M14 210q10 -8 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0"/>`,
+  raven:()=>`<path d="M16 192Q110 172 204 188V198Q110 184 16 208Z"/>
+    <path class="k" d="M58 148Q68 98 120 94Q150 92 166 68L176 84Q168 106 172 126Q176 152 130 170L112 198L102 174Q68 172 58 148Z"/>
+    <path class="k" d="M62 150L20 196L52 186L40 212L76 178Z"/>
+    <circle class="k" cx="160" cy="68" r="19"/><path class="k" d="M174 62L206 74L174 82Z"/><circle class="p" cx="161" cy="64" r="3.6"/>
+    <path class="n pl" d="M80 138Q112 126 142 138M76 152Q112 140 146 152"/>
+    <path class="n" d="M188 34Q200 46 190 58M198 26Q216 44 200 66"/>`,
+  chalice:()=>`<path d="M60 62H160Q160 124 110 134Q60 124 60 62Z"/><path class="h" d="M132 62H160Q160 124 110 134Q134 112 132 62Z"/>
+    <rect class="p" x="56" y="52" width="108" height="11" rx="5"/>
+    <path class="p" d="M76 52Q82 30 96 44Q110 16 124 44Q138 30 144 52Z"/>
+    <path d="M102 134H118L116 170H104Z"/><ellipse cx="110" cy="152" rx="15" ry="6"/><path d="M70 200Q110 168 150 200Z"/>
+    <path class="n" d="M46 38L32 26M174 38L188 26M110 10V-2M60 18L52 8M160 18L168 8"/>`,
+  candle:()=>`<path d="M90 194V142Q90 132 100 132H120Q130 132 130 142V194Z"/>
+    <path class="p" d="M90 142Q96 160 101 142Q106 172 112 142Q120 162 126 142Q130 152 130 142V136H90Z"/>
+    <ellipse cx="110" cy="196" rx="48" ry="10"/><path class="n" d="M110 120V132"/>
+    <path class="p" d="M110 90Q124 110 117 122Q110 128 103 122Q96 110 110 90Z"/><path class="k" d="M110 106Q116 114 110 122Q104 114 110 106Z"/>
+    <path class="n" d="M110 82Q94 62 112 48Q128 34 108 16"/>`,
+  abyss:()=>`<path d="M-4 128H82Q94 150 86 182L98 216H-4Z"/><path d="M224 108H140Q130 140 140 170L126 216H224Z"/>
+    <path class="hd" d="M86 128H138V216H98Z"/>
+    <path class="p" d="M72 128H94V135H72ZM124 109H146V116H124Z"/><path class="n" d="M92 132Q100 152 104 176M126 112Q122 140 118 168"/>
+    <circle class="k" cx="50" cy="106" r="7"/><path class="k" d="M43 128L46 112H55L58 128Z"/>
+    <path class="k" d="M124 20L102 72L119 72L104 116L138 58L120 58L134 20Z"/>`,
+  sun:()=>{let s='';for(let i=0;i<16;i++){const a=i*Math.PI/8,b=.13,rt=i%2?66:86;
+      s+=`<path d="M${(110+42*Math.cos(a-b)).toFixed(1)} ${(120+42*Math.sin(a-b)).toFixed(1)}L${(110+rt*Math.cos(a)).toFixed(1)} ${(120+rt*Math.sin(a)).toFixed(1)}L${(110+42*Math.cos(a+b)).toFixed(1)} ${(120+42*Math.sin(a+b)).toFixed(1)}Z"/>`;}
+    return s+`<circle class="p" cx="110" cy="120" r="38"/><circle cx="110" cy="120" r="26"/><path class="n" d="M96 114Q101 108 106 114M114 114Q119 108 124 114M98 128Q110 138 122 128"/>`;},
+  storm:()=>`<path d="M52 128Q36 128 36 106Q36 84 60 84Q64 54 100 54Q130 54 140 80Q180 74 184 104Q188 130 158 130Z"/>
+    <path class="h" d="M120 60Q150 66 162 84Q186 90 184 106Q184 130 158 130H110Z"/>
+    <path class="k" d="M118 130L90 176L110 176L96 214L136 156L116 156L132 130Z"/>
+    <path class="n" d="M56 144L48 164M76 152L68 172M154 146L146 166M176 138L168 158"/>`,
+  signpost:()=>`<path d="M105 56H115V208H105Z"/><path d="M115 68H170L184 80L170 92H115Z"/><path d="M105 104H52L38 116L52 128H105Z"/><path d="M115 140H160L172 150L160 160H115Z"/>
+    <circle class="p" cx="110" cy="42" r="15"/><text class="k" x="110" y="50" text-anchor="middle" font-size="22" font-family="Georgia,serif">?</text>
+    <path class="n" d="M66 116H90M126 80H156M126 150H146"/><path d="M78 208H142L132 198H88Z"/>`
+};
+
+function artSVG(c, rough){
+  const r = rng(c.seed);
+  const bd = BACKDROPS[c.back](r), sym = SYMBOLS[c.sym]();
+  let ticks='';
+  for(let i=0;i<48;i++){const a=i*Math.PI*2/48;
+    ticks+=`<path class="n" stroke-width="1.5" d="M${(110+87*Math.cos(a)).toFixed(1)} ${(120+87*Math.sin(a)).toFixed(1)}L${(110+(i%2?91:94)*Math.cos(a)).toFixed(1)} ${(120+(i%2?91:94)*Math.sin(a)).toFixed(1)}"/>`;}
+  const rf = rough ? ' filter="url(#rough)"' : '';
+  return `<svg class="artsvg" viewBox="0 0 220 250" preserveAspectRatio="xMidYMid slice" style="--c:${c.color}" role="img" aria-label="Illustration for ${c.title}">
+    <rect class="sky" width="220" height="250"/>
+    <rect width="220" height="250" fill="url(#hlines)" opacity=".13"/>
+    <g class="wash" transform="translate(2.5 2.5)">${bd}</g>
+    <g class="ink"${rf}>${bd}<circle class="t" cx="110" cy="120" r="85"/><circle class="n" cx="110" cy="120" r="80" stroke-width="1.2"/>${ticks}</g>
+    <g class="wash" transform="translate(3 3)">${sym}</g>
+    <g class="ink"${rf}>${sym}</g>
+    ${rough?'<rect width="220" height="250" filter="url(#grain)" opacity=".16" style="pointer-events:none"/>':''}
+  </svg>`;
+}
+
+/* Card back (h = viewBox height; tall for full cards, shorter for compact ones) */
+function makeBack(h){
+  const cy=h/2; let rays='';
+  for(let i=0;i<32;i++){const a=i*Math.PI/16;rays+=`<path d="M${(110+42*Math.cos(a)).toFixed(1)} ${(cy+42*Math.sin(a)).toFixed(1)}L${(110+(i%2?70:92)*Math.cos(a)).toFixed(1)} ${(cy+(i%2?70:92)*Math.sin(a)).toFixed(1)}"/>`;}
+  const pts=[];for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,r=i%2?18:56;pts.push((110+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1));}
+  const k = h<340 ? 1 : 0; // compact: pull ornaments in
+  const t1=cy-(k?136:150), t2=cy-(k?108:120), tc=cy-(k?142:156);
+  return `<svg viewBox="0 0 220 ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><pattern id="bk${h}" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M7 1L13 7L7 13L1 7Z" fill="none" stroke="#c9a352" stroke-opacity=".22" stroke-width=".8"/></pattern></defs>
+    <rect width="220" height="${h}" fill="#2a1713"/><rect width="220" height="${h}" fill="url(#bk${h})"/>
+    <g fill="none" stroke="#c9a352" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="8" y="8" width="204" height="${h-16}" rx="8" stroke-width="2.2"/><rect x="15" y="15" width="190" height="${h-30}" rx="5" stroke-width=".9"/>
+      <g stroke-width="1.1">${rays}</g>
+      <circle cx="110" cy="${cy}" r="93" stroke-width="1.6"/><circle cx="110" cy="${cy}" r="98" stroke-width=".8"/>
+      <polygon points="${pts.join(' ')}" fill="#2a1713" stroke-width="1.8"/>
+      <path d="M72 ${cy}Q110 ${cy-30} 148 ${cy}Q110 ${cy+30} 72 ${cy}Z" fill="#2a1713" stroke-width="1.8"/>
+      <circle cx="110" cy="${cy}" r="10" fill="#c9a352"/><circle cx="110" cy="${cy}" r="4" fill="#2a1713" stroke="none"/>
+      <g stroke-width="1.3"><path d="M110 ${t1}V${t2}M110 ${h-t2}V${h-t1}"/><circle cx="110" cy="${tc}" r="3.5"/><circle cx="110" cy="${h-tc}" r="3.5"/></g>
+      <g stroke-width="1.1"><path d="M30 34l6 6-6 6-6-6zM190 34l6 6-6 6-6-6zM30 ${h-46}l6 6-6 6-6-6zM190 ${h-46}l6 6-6 6-6-6z"/></g>
+    </g></svg>`;
+}
+const BACK = makeBack(380), BACK_C = makeBack(326);
+
+/* ---------------- Card markup ---------------- */
+function cardHTML(c, o={}){
+  const {flipped=false, full=false, rough=true} = o;
+  const img = CONFIG.artFolder ? `<img src="${CONFIG.artFolder}${c.id}.${CONFIG.artExt}" alt="" onerror="this.remove()">` : "";
+  return `<div class="card ${flipped?'flipped':''} ${full?'full':'compact'}" style="--c:${c.color}" data-id="${c.id}">
+    <div class="inner">
+      <div class="face back">${full?BACK:BACK_C}</div>
+      <div class="face front">
+        <div class="ctop"><span>${c.tl}</span><span class="suit"><svg class="gl" aria-hidden="true"><use href="#${c.glyph}"/></svg>${c.tr}</span></div>
+        <div class="art">${artSVG(c, rough)}${img}</div>
+        <div class="ctitle">${c.title}</div>
+        <div class="csub">${c.sub}</div>
+        <p class="cq">${c.question}</p>
+      </div>
+    </div></div>`;
+}
+
+/* ---------------- Spreads ---------------- */
+const SPREADS = {
+  one:   {name:"One card", blurb:"A quick nudge when you're stuck.", slots:[{pos:"Your lens", pool:"lens"}]},
+  three: {name:"Three cards", blurb:"The idea, its shadow, and the next step.", slots:[
+          {pos:"What the idea is", pool:"lens"},{pos:"What it hides", pool:"lens"},{pos:"The next step", pool:"lens"}]},
+  four:  {name:"Four corners", blurb:"One lens from each suit.", slots:[
+          {pos:"Through the machine", pool:"tech"},{pos:"Through the customer", pool:"customer"},
+          {pos:"Through the rival", pool:"competition"},{pos:"Through the world", pool:"macro"}]},
+  gauntlet:{name:"The gauntlet", blurb:"Three lenses, a challenge and a twist of fate.", slots:[
+          {pos:"First lens", pool:"lens"},{pos:"Second lens", pool:"lens"},{pos:"Third lens", pool:"lens"},
+          {pos:"The challenge", pool:"major"},{pos:"The twist", pool:"fate"}]},
+  reframe:{name:"Reframe", blurb:"When you're not sure it's the right problem.", slots:[
+          {pos:"The brief", pool:"joker"},{pos:"Look closer", pool:"lens"},{pos:"Look wider", pool:"lens"}]}
+};
+const POOLS = {
+  lens:c=>c.kind==="lens", major:c=>c.kind==="major", fate:c=>c.kind==="fate", joker:c=>c.kind==="joker",
+  tech:c=>c.suit==="tech", customer:c=>c.suit==="customer", competition:c=>c.suit==="competition", macro:c=>c.suit==="macro"
+};
+function pick(pool, taken){
+  const list = CARDS.filter(c=>POOLS[pool](c) && !taken.has(c.id));
+  return list[Math.floor(Math.random()*list.length)];
+}
+
+/* ---------------- UI state ---------------- */
+const $ = id => document.getElementById(id);
+let spreadKey = "three", reading = null;
+
+// Spread picker
+$("spreads").innerHTML = Object.entries(SPREADS).map(([k,s])=>
+  `<label><input type="radio" name="spread" value="${k}" ${k===spreadKey?'checked':''}><span class="opt"><b>${s.name}</b><span>${s.blurb}</span></span></label>`).join("");
+$("spreads").addEventListener("change", e=>{ spreadKey = e.target.value; });
+
+$("pilecard").innerHTML = cardHTML({id:"pile",title:"",sub:"",tl:"",tr:"",glyph:"g-star",question:"",push:"",color:"#6a477a",sym:"star",back:"rays",seed:1},{rough:false,full:true});
+
+// Tabs
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected", x===b));
+  ["draw","deck","guide"].forEach(v=>$("view-"+v).hidden = v!==b.dataset.view);
+  window.scrollTo({top:0});
+}));
+
+/* Drawing */
+function draw(){
+  const spread = SPREADS[spreadKey], taken = new Set();
+  reading = { spread, idea:$("idea").value.trim(), slots: spread.slots.map(s=>{
+    const card = pick(s.pool, taken); taken.add(card.id); return {pos:s.pos, pool:s.pool, card, revealed:false};
+  })};
+  renderTable(true);
+  $("revealAll").hidden = false; $("copy").hidden = false;
+  requestAnimationFrame(()=>{const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;$("table").scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});});
+}
+function renderTable(animate){
+  const t = $("table");
+  t.innerHTML = reading.slots.map((s,i)=>`
+    <article class="slot ${animate?'dealt':''}" style="--i:${i}" data-i="${i}">
+      <div class="slotcard" role="button" tabindex="0" aria-label="${s.revealed?'Open '+s.card.title:'Turn over the card for: '+s.pos}">${cardHTML(s.card,{flipped:s.revealed})}</div>
+      <div class="slottext">
+        <h3 class="pos">${s.pos}</h3>
+        ${s.revealed ? slotBody(s) : '<p class="hint">Tap the card to turn it over.</p>'}
+      </div>
+    </article>`).join("");
+}
+function slotBody(s){
+  return `<p class="q">${s.card.question}</p><p class="push"><b>Go deeper.</b> ${s.card.push}</p>
+    <div class="slotbtns"><button class="link" data-act="open">Open card</button><button class="link" data-act="swap">Swap card</button></div>`;
+}
+function reveal(i){
+  const s = reading.slots[i]; if(s.revealed) return;
+  s.revealed = true;
+  const el = $("table").querySelector(`.slot[data-i="${i}"]`);
+  el.querySelector(".card").classList.add("flipped");
+  el.querySelector(".slottext").innerHTML = `<h3 class="pos">${s.pos}</h3>${slotBody(s)}`;
+  el.querySelector(".slotcard").setAttribute("aria-label","Open "+s.card.title);
+}
+$("table").addEventListener("click", e=>{
+  const slot = e.target.closest(".slot"); if(!slot) return;
+  const i = +slot.dataset.i, s = reading.slots[i];
+  const act = e.target.dataset.act;
+  if(act==="swap"){
+    const taken = new Set(reading.slots.map(x=>x.card.id));
+    s.card = pick(s.pool, taken) || s.card; s.revealed = false; renderTable(false);
+    reveal(i); return;
+  }
+  if(act==="open" || (e.target.closest(".slotcard") && s.revealed)){ openSheet(s.card); return; }
+  if(e.target.closest(".slotcard")) reveal(i);
+});
+$("table").addEventListener("keydown", e=>{
+  if((e.key==="Enter"||e.key===" ") && e.target.classList.contains("slotcard")){
+    e.preventDefault(); e.target.click();
+  }
+});
+$("draw").addEventListener("click", draw);
+$("pile").addEventListener("click", draw);
+$("revealAll").addEventListener("click", ()=>{
+  if(!reading) return;
+  reading.slots.forEach((s,i)=>setTimeout(()=>reveal(i), i*320));
+});
+
+/* Copy reading */
+function readingText(){
+  const lines = [`The Strategy Oracle \u2014 ${reading.spread.name}`];
+  if(reading.idea) lines.push(`Idea: ${reading.idea}`);
+  lines.push("");
+  reading.slots.forEach((s,i)=>{
+    lines.push(`${i+1}. ${s.pos}: ${s.card.title} (${s.card.sub})`, `   ${s.card.question}`, `   Go deeper: ${s.card.push}`, "");
+  });
+  return lines.join("\n");
+}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1800);}
+$("copy").addEventListener("click", async ()=>{
+  if(!reading) return;
+  const txt = readingText();
+  try{ await navigator.clipboard.writeText(txt); toast("Reading copied"); }
+  catch(_){ $("copybox").value = txt; $("copydlg").showModal(); $("copybox").select(); }
+});
+$("copyclose").addEventListener("click", ()=>$("copydlg").close());
+
+/* Sheet */
+function openSheet(c){
+  const lens = c.kind==="lens";
+  $("sheetin").innerHTML = `
+    <div class="sheetcard">${cardHTML(c,{flipped:true, full:true})}</div>
+    <div class="sheettext">
+      <h2>${c.title}</h2><p class="sub">${c.sub}</p>
+      <p class="q">${c.question}</p>
+      <p class="push"><b>Go deeper.</b> ${c.push}</p>
+      ${lens?`<div class="mods"><button class="btn ghost" data-mod="up">If the stars align</button><button class="btn ghost" data-mod="down">If we're unlucky</button></div><div id="modout"></div>`:""}
+      <p class="file">Art file: ${c.id}.${CONFIG.artExt}</p>
+      <button class="btn closer" id="sheetclose">Close</button>
+    </div>`;
+  const dlg = $("sheet"); if(!dlg.open) dlg.showModal();
+}
+$("sheet").addEventListener("click", e=>{
+  if(e.target===$("sheet") || e.target.id==="sheetclose") $("sheet").close();
+  const m = e.target.dataset && e.target.dataset.mod;
+  if(m){ $("modout").innerHTML = `<p class="modout">${m==="up"
+    ? "Answer again, assuming everything goes our way. What do we do with the luck, and what does that tell us about the idea?"
+    : "Answer again, assuming everything that can go wrong does. What survives, and what do we wish we'd done first?"}</p>`; }
+});
+
+/* Deck browser */
+let filter = "all";
+const FILTERS = [["all","All cards"],["tech","Technology"],["customer","Customer"],["competition","Competition"],["macro","Macro"],["major","Challenges"],["other","Fates and the Brief"]];
+$("chips").innerHTML = FILTERS.map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${k===filter}">${l}</button>`).join("");
+function renderGrid(){
+  const list = CARDS.filter(c=> filter==="all" || (filter==="major"?c.kind==="major": filter==="other"?(c.kind==="fate"||c.kind==="joker"): c.suit===filter));
+  $("grid").innerHTML = list.map(c=>`<button class="item" data-id="${c.id}" aria-label="${c.title}">${cardHTML(c,{flipped:true, rough:false})}</button>`).join("");
+}
+$("chips").addEventListener("click", e=>{
+  const b = e.target.closest(".chip"); if(!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===b));
+  renderGrid();
+});
+$("grid").addEventListener("click", e=>{
+  const b = e.target.closest(".item"); if(!b) return;
+  openSheet(CARDS.find(c=>c.id===b.dataset.id));
+});
+renderGrid();
+
+/* Guide */
+$("guide").innerHTML = `
+<h2>What this is</h2>
+<p>The Strategy Oracle is a deck of ${CARDS.length} cards for pressure-testing an idea. You draw cards, read the question aloud, and talk it through as a team. The cards don't predict anything. They make you look in the places you'd normally walk past.</p>
+
+<h2>Before you draw</h2>
+<ol>
+  <li><b>Write the idea on one line.</b> Make it specific enough that someone could disagree with it.</li>
+  <li><b>Say what the session feeds.</b> A go or no-go, a design choice, a pitch. Cards are more useful when there's a decision waiting.</li>
+  <li><b>Pick a spread and a timekeeper.</b> Allow five to eight minutes per card.</li>
+</ol>
+
+<h2>Running a reading</h2>
+<ol>
+  <li>Turn one card at a time. Read its name and question aloud.</li>
+  <li>Give everyone two minutes of silent writing. One answer per sticky note.</li>
+  <li>Share the answers, then talk. If it stalls, use the <i>Go deeper</i> line.</li>
+  <li>Capture one assumption, one risk and one next step from each card.</li>
+  <li>When the last card is done, ask: <i>what would we need to believe for this to work?</i></li>
+</ol>
+<h3>Ground rules</h3>
+<ul>
+  <li>Answer about the idea, not about the person who had it.</li>
+  <li>No defending during the silent round. Defend later, if at all.</li>
+  <li>You may swap one card per reading. Notice why you wanted to; that's often the card you needed.</li>
+</ul>
+
+<h2>The deck</h2>
+<h3>The four suits are lenses</h3>
+<div class="swatches">${SUIT_ORDER.map(k=>`<span class="sw"><svg style="fill:${SUITS[k].color}" aria-hidden="true"><use href="#${SUITS[k].glyph}"/></svg><b>${SUITS[k].name}</b></span>`).join("")}</div>
+<dl>${SUIT_ORDER.map(k=>`<dt>${SUITS[k].name}</dt><dd>${SUITS[k].desc}</dd>`).join("")}</dl>
+
+<h3>Thirteen ranks, one theme each</h3>
+<p>Every suit asks the same thirteen things, so you can look at one idea through four different windows.</p>
+<dl>${RANKS.map(r=>`<dt>${r.name}: ${r.label}</dt><dd>${r.gist}</dd>`).join("")}</dl>
+
+<h3>Challenges</h3>
+<p>Eight cards that put the idea under pressure: <i>why, why now, what we give up, what standing still costs, what rivals would say, how our people would feel if it works or fails,</i> and <i>the worst case.</i></p>
+<h3>Fates</h3>
+<p><b>The Stars Are Aligned</b> and <b>The Unluckiest</b> swing a scenario to its best or worst. Draw one to see how the idea holds up when luck isn't neutral. Any lens card can also be re-asked either way from its detail view.</p>
+<h3>The Brief</h3>
+<p>One card, numbered zero. It asks what problem you're really solving. Draw it first if the team can't state the problem without naming the solution.</p>
+
+<h2>The spreads</h2>
+<dl>${Object.values(SPREADS).map(s=>`<dt>${s.name}</dt><dd>${s.blurb} (${s.slots.length} card${s.slots.length>1?"s":""})</dd>`).join("")}</dl>
+
+<h2>Facilitator tips</h2>
+<ul>
+  <li>Short on time? One card. Big decision? Four corners first, then the gauntlet.</li>
+  <li>Assign roles for a round: one person answers as the sceptic, one as the customer, one as the competitor.</li>
+  <li>Use <i>Copy reading</i> to paste the cards, questions and your idea into your notes.</li>
+  <li>Run the same idea again in a month. Different cards, different conversation.</li>
+</ul>
+
+<h2>Swapping in real artwork</h2>
+<p>The illustrations here are drawn in code as a stand-in. To use finished art, export one image per card (about 1320 \u00d7 1500 px, portrait-ish) into a folder next to this file, named after the card ids below, for example <code>tech-01.png</code>. Then open this file in a text editor, find <code>CONFIG</code> near the top of the script, and set <code>artFolder</code> to <code>"art/"</code>. Any card without an image keeps its built-in art.</p>
+<pre>tech-01 \u2026 tech-13
+customer-01 \u2026 customer-13
+competition-01 \u2026 competition-13
+macro-01 \u2026 macro-13
+major-01 \u2026 major-08
+fate-01, fate-02
+joker</pre>
+<p>Numbers follow rank: 01 is the Ace (Identity), 13 is the King (Ruling).</p>
+`;
+</script>
+</body>
+</html>
